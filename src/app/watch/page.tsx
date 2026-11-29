@@ -2,8 +2,23 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, PlayIcon, XIcon } from "@/components/icons";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  ArrowLeft,
+  ChevronRight,
+  MaximizeIcon,
+  MinimizeIcon,
+  PlayIcon,
+  XIcon,
+} from "@/components/icons";
 import { useDetails, useSeason } from "@/lib/hooks";
 import { titleHref, watchHref } from "@/lib/links";
 import { useBack } from "@/lib/nav";
@@ -98,6 +113,32 @@ function useNextEpisode(
   return { status: "finale" };
 }
 
+// ---------- fullscreen / visibility ----------
+
+// Vidy's own fullscreen button makes only the <iframe> fullscreen, which hides
+// anything we draw (end screen, next-episode button). Our own toggle makes the
+// whole page fullscreen instead, so overlays stay visible and it survives the
+// jump to the next episode (client-side navigation keeps <html> fullscreen).
+function subscribeFs(cb: () => void) {
+  document.addEventListener("fullscreenchange", cb);
+  return () => document.removeEventListener("fullscreenchange", cb);
+}
+function useFullscreenElement() {
+  return useSyncExternalStore(subscribeFs, () => document.fullscreenElement, () => null);
+}
+function subscribeVisibility(cb: () => void) {
+  document.addEventListener("visibilitychange", cb);
+  return () => document.removeEventListener("visibilitychange", cb);
+}
+function usePageVisible() {
+  return useSyncExternalStore(
+    subscribeVisibility,
+    () => document.visibilityState === "visible",
+    () => true,
+  );
+}
+const isIframe = (el: Element | null) => el?.tagName === "IFRAME";
+
 // ---------- player ----------
 
 type Phase = "playing" | "credits" | "ended";
@@ -175,6 +216,8 @@ function Player({
       // "ended" may not always arrive, so the last ~2s count as finished too.
       if (p.event === "ended" || left <= 2) {
         endedRef.current = true;
+        // Leave Vidy's iframe-only fullscreen so the end screen is visible.
+        if (isIframe(document.fullscreenElement)) document.exitFullscreen().catch(() => {});
         setPhase("ended");
         return;
       }
@@ -230,6 +273,14 @@ function Player({
       : null;
 
   // Stable + one-shot, so the countdown can't trigger navigation twice.
+  const fsEl = useFullscreenElement();
+  const pageFs = fsEl === document.documentElement;
+  const canFs = document.fullscreenEnabled;
+  const toggleFs = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else document.documentElement.requestFullscreen().catch(() => {});
+  };
+
   const navigatedRef = useRef(false);
   const playNext = useCallback(() => {
     if (!nextHref || navigatedRef.current) return;
@@ -277,6 +328,16 @@ function Player({
               S{next.ep.season_number}:E{next.ep.episode_number}
             </span>
             <ChevronRight className="size-4" />
+          </button>
+        )}
+        {canFs && (
+          <button
+            onClick={toggleFs}
+            aria-label={pageFs ? "Keluar layar penuh" : "Layar penuh"}
+            title={pageFs ? "Keluar layar penuh" : "Layar penuh (tetap tampil sampai episode berikutnya)"}
+            className="size-10 shrink-0 grid place-items-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition"
+          >
+            {pageFs ? <MinimizeIcon className="size-5" /> : <MaximizeIcon className="size-5" />}
           </button>
         )}
       </header>
@@ -346,7 +407,12 @@ function EndScreen({
 }) {
   const [secs, setSecs] = useState(COUNTDOWN);
   const [counting, setCounting] = useState(true);
-  const autoplay = next.status === "next" && counting;
+  // Only count down while the end screen can actually be seen: not behind
+  // Vidy's iframe fullscreen, not in a background tab.
+  const fsEl = useFullscreenElement();
+  const tabVisible = usePageVisible();
+  const shown = tabVisible && !isIframe(fsEl);
+  const autoplay = next.status === "next" && counting && shown;
 
   useEffect(() => {
     if (!autoplay) return;
@@ -414,7 +480,10 @@ function EndScreen({
                     <span className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
                       <span
                         className="block h-full bg-accent animate-grow-x"
-                        style={{ ["--slide-ms" as string]: `${COUNTDOWN * 1000}ms` }}
+                        style={{
+                          ["--slide-ms" as string]: `${COUNTDOWN * 1000}ms`,
+                          animationPlayState: shown ? "running" : "paused",
+                        }}
                       />
                     </span>
                   )}
