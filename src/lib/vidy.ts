@@ -14,12 +14,11 @@ export function vidyUrl(opts: {
     opts.type === "movie"
       ? `/movie/${opts.id}`
       : `/tv/${opts.id}/${opts.season ?? 1}/${opts.episode ?? 1}`;
+  // Vidy's own nextEpisode / episodeSelector / autoplayNextEpisode stay off:
+  // episode changes go through our app (end screen + "next episode" button),
+  // so history always knows which episode is playing and unreleased episodes
+  // are labelled instead of being playable dead ends.
   const params = new URLSearchParams({ color: ACCENT_HEX, autoplay: "true" });
-  if (opts.type === "tv") {
-    params.set("nextEpisode", "true");
-    params.set("episodeSelector", "true");
-    params.set("autoplayNextEpisode", "true");
-  }
   if (opts.progress && opts.progress > 5) {
     params.set("progress", String(Math.floor(opts.progress)));
   }
