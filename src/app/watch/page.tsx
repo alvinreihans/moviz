@@ -245,57 +245,81 @@ function Player({
   }
 
   return (
-    <main className="fixed inset-0 bg-black">
-      <iframe
-        key={replays}
-        src={src}
-        title={details?.title ?? "Player"}
-        className="absolute inset-0 size-full border-0"
-        allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
-        allowFullScreen
-        referrerPolicy="origin"
-      />
-
-      {/* Icon-only so it doesn't cover the player's own top-left UI. */}
-      <button
-        onClick={back}
-        aria-label="Kembali"
-        title={
-          details
-            ? `Kembali · ${details.title}${type === "tv" && season ? ` S${season}:E${episode}` : ""}`
-            : "Kembali"
-        }
-        className="absolute top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-10 size-10 grid place-items-center rounded-full bg-black/50 text-white/80 hover:text-white hover:bg-black/85 transition opacity-50 hover:opacity-100 focus-visible:opacity-100"
-      >
-        <ArrowLeft className="size-5" />
-      </button>
-
-      {/* During the credits: a non-blocking jump to the next episode. */}
-      {phase === "credits" && nextHref && next.status === "next" && (
+    <main className="fixed inset-0 bg-black flex flex-col">
+      {/* Our own bar, outside the iframe: Vidy uses every corner of the video
+          (title top-left, quality/subtitles top-right, controls at the bottom),
+          so anything floated on top of it would collide. */}
+      <header className="shrink-0 flex items-center gap-1 h-12 pl-1 pr-2 sm:pr-3 pt-[env(safe-area-inset-top)] box-content bg-black border-b border-white/10 short-land:h-10">
         <button
-          onClick={playNext}
-          className="absolute z-10 right-[max(1rem,env(safe-area-inset-right))] bottom-24 inline-flex items-center gap-2 h-11 pl-4 pr-3 rounded-md bg-white text-black text-sm font-semibold shadow-2xl animate-fade-up hover:bg-white/85"
+          onClick={back}
+          aria-label="Kembali"
+          className="size-10 shrink-0 grid place-items-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition"
         >
-          <PlayIcon className="size-4" />
-          Episode berikutnya
-          <span className="text-black/50 font-medium">
-            S{next.ep.season_number}:E{next.ep.episode_number}
-          </span>
-          <ChevronRight className="size-4" />
+          <ArrowLeft className="size-5" />
         </button>
-      )}
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+          {details?.title ?? ""}
+          {type === "tv" && season ? (
+            <span className="font-normal text-white/55">
+              {" "}
+              · S{season}:E{episode}
+            </span>
+          ) : null}
+        </p>
+        {next.status === "next" && nextHref && (
+          <button
+            onClick={playNext}
+            aria-label={`Episode berikutnya, S${next.ep.season_number}:E${next.ep.episode_number}`}
+            className="shrink-0 inline-flex items-center gap-1 h-9 pl-3 pr-2 rounded-md text-sm font-semibold text-white/85 hover:text-white hover:bg-white/10 transition"
+          >
+            <span className="hidden sm:inline">Berikutnya</span>
+            <span className="text-white/55 font-medium">
+              S{next.ep.season_number}:E{next.ep.episode_number}
+            </span>
+            <ChevronRight className="size-4" />
+          </button>
+        )}
+      </header>
 
-      {phase === "ended" && details && (
-        <EndScreen
-          type={type}
-          details={details}
-          next={next}
-          nextHref={nextHref}
-          onPlayNext={playNext}
-          onReplay={replay}
-          onClose={() => setPhase("playing")}
+      <div className="relative flex-1 min-h-0">
+        <iframe
+          key={replays}
+          src={src}
+          title={details?.title ?? "Player"}
+          className="absolute inset-0 size-full border-0"
+          allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="origin"
         />
-      )}
+
+        {/* During the credits: a non-blocking jump to the next episode,
+            kept clear of Vidy's time label and controls at the bottom. */}
+        {phase === "credits" && nextHref && next.status === "next" && (
+          <button
+            onClick={playNext}
+            className="absolute z-10 right-[max(1rem,env(safe-area-inset-right))] bottom-32 short-land:bottom-24 inline-flex items-center gap-2 h-11 pl-4 pr-3 rounded-md bg-white text-black text-sm font-semibold shadow-2xl animate-fade-up hover:bg-white/85"
+          >
+            <PlayIcon className="size-4" />
+            Episode berikutnya
+            <span className="text-black/50 font-medium">
+              S{next.ep.season_number}:E{next.ep.episode_number}
+            </span>
+            <ChevronRight className="size-4" />
+          </button>
+        )}
+
+        {phase === "ended" && details && (
+          <EndScreen
+            type={type}
+            details={details}
+            next={next}
+            nextHref={nextHref}
+            onPlayNext={playNext}
+            onReplay={replay}
+            onClose={() => setPhase("playing")}
+          />
+        )}
+      </div>
     </main>
   );
 }
@@ -356,7 +380,7 @@ function EndScreen({
       <button
         onClick={onClose}
         aria-label="Tutup, kembali ke player"
-        className="fixed z-10 top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] size-11 grid place-items-center rounded-full bg-white/10 hover:bg-white/20 transition"
+        className="sticky float-right z-10 top-3 mr-3 size-11 grid place-items-center rounded-full bg-white/10 hover:bg-white/20 transition"
       >
         <XIcon className="size-5" />
       </button>
