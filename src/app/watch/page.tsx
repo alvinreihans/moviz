@@ -277,8 +277,19 @@ function Player({
   const pageFs = fsEl === document.documentElement;
   const canFs = document.fullscreenEnabled;
   const toggleFs = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen().catch(() => {});
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+      return;
+    }
+    document.documentElement
+      .requestFullscreen({ navigationUI: "hide" })
+      .then(() => {
+        // Phones: go landscape like a native player (ignored where unsupported).
+        if (window.matchMedia("(pointer: coarse)").matches) {
+          (screen.orientation as any)?.lock?.("landscape")?.catch?.(() => {});
+        }
+      })
+      .catch(() => {});
   };
 
   const navigatedRef = useRef(false);
@@ -343,15 +354,29 @@ function Player({
       </header>
 
       <div className="relative flex-1 min-h-0">
+        {/* Fullscreen is deliberately NOT delegated to Vidy: its fullscreen
+            only covers the iframe, hides our end screen and ends with every
+            episode. Our page-level fullscreen (below + header) persists. */}
         <iframe
           key={replays}
           src={src}
           title={details?.title ?? "Player"}
           className="absolute inset-0 size-full border-0"
-          allow="encrypted-media; autoplay *; fullscreen *; picture-in-picture"
-          allowFullScreen
+          allow="encrypted-media; autoplay *; picture-in-picture"
           referrerPolicy="origin"
         />
+
+        {/* Invisible hit area over Vidy's own fullscreen icon (bottom-right,
+            measured 37–60px from the right / 26–32px from the bottom across
+            sizes), so that familiar icon toggles OUR fullscreen. */}
+        {canFs && (
+          <button
+            onClick={toggleFs}
+            aria-label={pageFs ? "Keluar layar penuh" : "Layar penuh"}
+            title={pageFs ? "Keluar layar penuh" : "Layar penuh"}
+            className="absolute z-10 right-4 bottom-1.5 w-16 h-12 rounded-full cursor-pointer bg-transparent focus-visible:ring-2 focus-visible:ring-white"
+          />
+        )}
 
         {/* During the credits: a non-blocking jump to the next episode,
             kept clear of Vidy's time label and controls at the bottom. */}
