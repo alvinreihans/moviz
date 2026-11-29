@@ -11,14 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  ArrowLeft,
-  ChevronRight,
-  MaximizeIcon,
-  MinimizeIcon,
-  PlayIcon,
-  XIcon,
-} from "@/components/icons";
+import { ArrowLeft, ChevronRight, PlayIcon, XIcon } from "@/components/icons";
 import { useDetails, useSeason } from "@/lib/hooks";
 import { titleHref, watchHref } from "@/lib/links";
 import { useBack } from "@/lib/nav";
@@ -116,8 +109,8 @@ function useNextEpisode(
 // ---------- fullscreen / visibility ----------
 
 // Vidy's own fullscreen button makes only the <iframe> fullscreen, which hides
-// anything we draw (end screen, next-episode button). Our own toggle makes the
-// whole page fullscreen instead, so overlays stay visible and it survives the
+// anything we draw (end screen, next-episode button). Our toggle (sitting on
+// Vidy's own fullscreen icon) makes the whole page fullscreen instead, so overlays stay visible and it survives the
 // jump to the next episode (client-side navigation keeps <html> fullscreen).
 function subscribeFs(cb: () => void) {
   document.addEventListener("fullscreenchange", cb);
@@ -311,7 +304,11 @@ function Player({
       {/* Our own bar, outside the iframe: Vidy uses every corner of the video
           (title top-left, quality/subtitles top-right, controls at the bottom),
           so anything floated on top of it would collide. */}
-      <header className="shrink-0 flex items-center gap-1 h-12 pl-1 pr-2 sm:pr-3 pt-[env(safe-area-inset-top)] box-content bg-black border-b border-white/10 short-land:h-10">
+      {/* Hidden in fullscreen: there it's just the video (Esc or Vidy's
+          fullscreen icon brings it back). */}
+      <header
+        className={`shrink-0 items-center gap-1 h-12 pl-1 pr-2 sm:pr-3 pt-[env(safe-area-inset-top)] box-content bg-black border-b border-white/10 short-land:h-10 ${pageFs ? "hidden" : "flex"}`}
+      >
         <button
           onClick={back}
           aria-label="Kembali"
@@ -341,22 +338,12 @@ function Player({
             <ChevronRight className="size-4" />
           </button>
         )}
-        {canFs && (
-          <button
-            onClick={toggleFs}
-            aria-label={pageFs ? "Keluar layar penuh" : "Layar penuh"}
-            title={pageFs ? "Keluar layar penuh" : "Layar penuh (tetap tampil sampai episode berikutnya)"}
-            className="size-10 shrink-0 grid place-items-center rounded-full text-white/80 hover:text-white hover:bg-white/10 transition"
-          >
-            {pageFs ? <MinimizeIcon className="size-5" /> : <MaximizeIcon className="size-5" />}
-          </button>
-        )}
       </header>
 
       <div className="relative flex-1 min-h-0">
         {/* Fullscreen is deliberately NOT delegated to Vidy: its fullscreen
             only covers the iframe, hides our end screen and ends with every
-            episode. Our page-level fullscreen (below + header) persists. */}
+            episode. Our page-level fullscreen (below) persists. */}
         <iframe
           key={replays}
           src={src}
