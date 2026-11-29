@@ -157,6 +157,9 @@ function Player({
   const [phase, setPhase] = useState<Phase>("playing");
   const [replays, setReplays] = useState(0);
   const endedRef = useRef(false);
+  // Only accept "finished" after we've seen it actually playing away from the
+  // end, so a player that resumes at the last second can't loop the end screen.
+  const armedRef = useRef(false);
 
   // Resume where we left off, but only for the same episode. Computed once
   // per mount (and per replay) so progress updates don't reload the iframe.
@@ -169,7 +172,16 @@ function Player({
       id,
       season,
       episode,
-      progress: replays === 0 && entry && sameEp ? entry.progress : undefined,
+      // Resume only a real, unfinished position; otherwise start at the top.
+      // "Tonton ulang" (replays > 0) always starts over.
+      progress:
+        replays === 0 &&
+        entry &&
+        sameEp &&
+        entry.progress > 5 &&
+        !(entry.duration > 0 && entry.duration - entry.progress < 30)
+          ? entry.progress
+          : 1,
     });
   }, [type, id, season, episode, replays]);
 
@@ -206,6 +218,10 @@ function Player({
       if (endedRef.current) return;
 
       const left = dur - t;
+      if (!armedRef.current) {
+        if (left > CREDITS_SECONDS) armedRef.current = true;
+        else return;
+      }
       // "ended" may not always arrive, so the last ~2s count as finished too.
       if (p.event === "ended" || left <= 2) {
         endedRef.current = true;
@@ -294,6 +310,7 @@ function Player({
 
   function replay() {
     endedRef.current = false;
+    armedRef.current = false;
     settledRef.current = false;
     setPhase("playing");
     setReplays((r) => r + 1);

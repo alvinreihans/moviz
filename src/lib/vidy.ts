@@ -19,8 +19,10 @@ export function vidyUrl(opts: {
   // so history always knows which episode is playing and unreleased episodes
   // are labelled instead of being playable dead ends.
   const params = new URLSearchParams({ color: ACCENT_HEX, autoplay: "true" });
-  if (opts.progress && opts.progress > 5) {
-    params.set("progress", String(Math.floor(opts.progress)));
+  // Always pass an explicit start: without it Vidy resumes from its own saved
+  // position, which after a finished episode is the very end.
+  if (opts.progress !== undefined) {
+    params.set("progress", String(Math.max(1, Math.floor(opts.progress))));
   }
   return `https://vidy.st${path}?${params}`;
 }
