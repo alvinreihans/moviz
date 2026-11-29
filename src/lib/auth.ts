@@ -9,6 +9,14 @@ const PASSPHRASE_SHA256 =
   "ca4ec24a18f3dc735d28aed490c2ce5d27ef39ded5417a4b17b3cc6894128987";
 const STORAGE_KEY = "moviz:unlock";
 
+// sessionStorage, not localStorage: the unlock lives only as long as the tab,
+// so closing it logs out. (Earlier builds used localStorage — clear that.)
+if (typeof window !== "undefined") {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {}
+}
+
 async function sha256(text: string) {
   const buf = await crypto.subtle.digest(
     "SHA-256",
@@ -24,7 +32,7 @@ const notify = () => listeners.forEach((l) => l());
 
 function readUnlocked(): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY) === PASSPHRASE_SHA256;
+    return sessionStorage.getItem(STORAGE_KEY) === PASSPHRASE_SHA256;
   } catch {
     return false;
   }
@@ -34,7 +42,7 @@ export async function unlock(passphrase: string): Promise<boolean> {
   const ok = (await sha256(passphrase)) === PASSPHRASE_SHA256;
   if (ok) {
     try {
-      localStorage.setItem(STORAGE_KEY, PASSPHRASE_SHA256);
+      sessionStorage.setItem(STORAGE_KEY, PASSPHRASE_SHA256);
     } catch {}
     notify();
   }
@@ -43,7 +51,7 @@ export async function unlock(passphrase: string): Promise<boolean> {
 
 export function lock() {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
   } catch {}
   notify();
 }
